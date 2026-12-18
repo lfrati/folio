@@ -49,6 +49,8 @@ Read the document's own instructions and configuration before editing. Follow an
 
 ## Use the dialect
 
+Use `::: def` to declare symbol reminders. Write one line such as `T = Tail` per letter. Use `` `def:T` `` in prose where a reminder helps. Ordinary `$T$` and `$T^k$` stay plain.
+
 Read [Markdown syntax](markdown.md) for statement blocks, proofs, tables, figure images, citations, sidenotes, and references. `theorem`, `lemma`, `proposition`, `corollary`, `conjecture`, `definition`, `remark`, `proof`, `table`, and `ai` are built in; `kinds` in the config adds other statement types.
 
 Give referenced elements stable IDs such as `sec:methods`, `lem:identity`, `proof:identity`, `tab:measurements`, or `fig:setup`. Local Markdown images are resolved relative to the source file and embedded in the output; remote images retain their network dependency.

@@ -139,7 +139,11 @@ li { margin: .2em 0; }
 /* sidenotes: [^id] in the text, the note floated into the right margin beside
    its mark, always visible. Consecutive notes stack because each clears the
    previous right float. */
-.sn-ref { font-weight: bold; color: var(--accent); }
+.sn-ref, .sn-num {
+  font-size: .75em; font-weight: bold; font-style: normal; color: var(--accent);
+  line-height: 0; vertical-align: super;
+}
+.sn-ref { margin-inline-start: .12em; }
 .sn-note {
   float: right; clear: right;
   box-sizing: border-box;
@@ -147,7 +151,7 @@ li { margin: .2em 0; }
   margin: 0 calc(-1 * (var(--sn-width) + var(--sn-gap))) .8em 1em;
   font-size: .85em; line-height: 1.4; font-style: normal; color: var(--muted);
 }
-.sn-note .sn-num { font-weight: bold; margin-right: .35em; color: var(--accent); }
+.sn-note .sn-num { font-size: .88em; margin-inline-end: .3em; }
 .sn-note em { font-style: italic; } /* even inside a lemma, whose upright-em rule would otherwise win */
 .sn:hover .sn-ref, .sn:hover .sn-note { color: var(--accent); }
 /* a note floats out of its block's margin rule, so it carries its own */

@@ -51,8 +51,8 @@ const expectMarkup = [
   // definition style
   '<div class="definition thm defn">',
   // sidenotes: first mention carries the note, later mentions the mark only, missing one flagged
-  '<span class="sn"><span class="sn-ref">[1]</span><span class="sn-note"><span class="sn-num">[1]</span>The note, with <a class="ref" href="#lem:one">Lemma 1</a>.</span></span>',
-  'again<span class="sn-ref">[1]</span>', '<span class="sn-ref bad">[?]</span>',
+  '<span class="sn"><sup class="sn-ref">1</sup><span class="sn-note"><sup class="sn-num">1</sup>The note, with <a class="ref" href="#lem:one">Lemma 1</a>.</span></span>',
+  'again<sup class="sn-ref">1</sup>', '<sup class="sn-ref bad">?</sup>',
   // fences: a plugin fence gets the raw body, a plain fence keeps its comment
   '<pre class="echo">raw <!-- comment kept --> body</pre>', '<code class="language-js">&lt;!-- also kept --&gt; code',
   // ::: endwip closed the wrapper, the stray closers vanished

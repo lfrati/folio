@@ -93,12 +93,27 @@
   });
 })();
 
-// Cross-reference previews: hovering a @ref link (Lemma 1, Table 2, Fig. 3, (1), …) or a
-// citation shows a floating copy of the referenced block next to the link.
+// Cross-reference previews: references, citations and math symbols share a single popup.
 (function () {
-  let pop = null, showTimer = 0, hideTimer = 0;
+  let pop = null, described = null, showTimer = 0, hideTimer = 0;
   const cancel = () => { clearTimeout(showTimer); clearTimeout(hideTimer); };
-  function hide() { cancel(); if (pop) { pop.remove(); pop = null; } }
+  function hide() {
+    cancel();
+    described?.removeAttribute('aria-describedby');
+    described = null;
+    pop?.remove();
+    pop = null;
+  }
+  function onHover(el, open) {
+    el.addEventListener('pointerenter', e => {
+      if (e.pointerType === 'touch') return;
+      cancel(); showTimer = setTimeout(open, 120);
+    });
+    el.addEventListener('pointerleave', e => {
+      if (e.pointerType === 'touch') return;
+      cancel(); hideTimer = setTimeout(hide, 150);
+    });
+  }
   // a block inside `::: ai` or `::: wip` keeps its marking when shown on its own
   function marked(target, copy) {
     const block = target.closest('.ai, .wip');
@@ -110,21 +125,28 @@
     shell.append(copy);
     return shell;
   }
-  function show(link) {
+  function show(anchor, target) {
     hide();
-    const target = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
-    if (!target) return;
     pop = document.createElement('div');
     pop.className = 'preview';
-    const copy = target.cloneNode(true);
+    const definition = target instanceof HTMLTemplateElement;
+    const copy = (definition ? target.content.firstElementChild : target).cloneNode(true);
     copy.removeAttribute('id');
     copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    copy.querySelectorAll('[data-folio-symbol]').forEach(el => el.removeAttribute('tabindex'));
     pop.appendChild(marked(target, copy));
+    if (definition) {
+      pop.classList.add('folio-def-preview');
+      pop.setAttribute('role', 'tooltip');
+      pop.id = 'folio-symbol-tooltip';
+      described = anchor;
+      described.setAttribute('aria-describedby', pop.id);
+    }
     pop.addEventListener('mouseenter', cancel);
     pop.addEventListener('mouseleave', () => { hideTimer = setTimeout(hide, 150); });
     document.body.appendChild(pop);
     // below the link if there is room, else above, else as low as fits; always inside the viewport
-    const r = link.getBoundingClientRect(), gap = 6;
+    const r = anchor.getBoundingClientRect(), gap = 6;
     const w = pop.offsetWidth, h = pop.offsetHeight;
     let top = r.bottom + gap;
     if (top + h > window.innerHeight - gap) top = r.top - gap - h >= 0 ? r.top - gap - h : Math.max(gap, window.innerHeight - h - gap);
@@ -133,10 +155,27 @@
     pop.style.left = `${left}px`;
   }
   for (const link of document.querySelectorAll('a.ref:not(.bad), a.cite:not(.bad)')) {
-    link.addEventListener('mouseenter', () => { cancel(); showTimer = setTimeout(() => show(link), 120); });
-    link.addEventListener('mouseleave', () => { cancel(); hideTimer = setTimeout(hide, 150); });
+    onHover(link, () => {
+      const target = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+      if (target) show(link, target);
+    });
     link.addEventListener('click', hide);
   }
+
+  // Only the explicit inline spans participate. Leave ordinary math untouched.
+  for (const el of document.querySelectorAll('main [data-folio-symbol]')) {
+    const target = document.getElementById(el.dataset.folioSymbol);
+    if (!(target instanceof HTMLTemplateElement) || el.closest('a, button')) continue;
+    const open = () => show(el, target);
+    el.tabIndex = 0;
+    onHover(el, open);
+    el.addEventListener('click', open);
+    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) open(); });
+    el.addEventListener('blur', () => { if (el === described) hide(); });
+  }
+  document.addEventListener('pointerdown', e => {
+    if (described && !pop.contains(e.target)) hide();
+  });
   document.addEventListener('scroll', hide, { passive: true });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
 })();

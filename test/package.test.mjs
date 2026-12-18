@@ -183,8 +183,11 @@ test('the showcase presents every example from a single Markdown source', async 
   const config = await loadConfig(new URL('../examples/showcase/paper.config.mjs', import.meta.url));
   const { html, warnings } = await render(config);
   assert.deepEqual(warnings, []);
-  assert.equal((html.match(/class="example-source"/g) || []).length, 10);
-  assert.equal((html.match(/class="example-result"/g) || []).length, 10);
+  assert.equal((html.match(/class="example-source"/g) || []).length, 11);
+  assert.equal((html.match(/class="example-result"/g) || []).length, 11);
+  assert.ok(html.includes('<template id="folio-def-v">'));
+  assert.ok(html.includes('<span data-folio-symbol="folio-def-v">'));
+  assert.ok(html.includes('<span data-folio-symbol="folio-def-t">'));
   assert.ok(html.includes('::: lemma {#lem:square'));
   assert.ok(html.includes('id="lem:square"'));
   assert.ok(html.includes('class="square-demo"') && html.includes('value * value'));

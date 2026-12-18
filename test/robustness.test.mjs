@@ -23,6 +23,63 @@ function dialect(source, options = {}) {
   return { html, warnings, renderer };
 }
 
+test('def stores inline reminders in reading order without numbering a statement', () => {
+  const { html, warnings } = dialect([
+    '$T$',
+    '::: def', 'T = **Time**', 'G = Generator `bits:001`', ':::',
+    'First `def:T`, then `def:G`. $G^j T^k$',
+    '::: def', 'T = Tail $x^2$', ':::',
+    'Now `def:T`.',
+    '::: definition {#def:s}', 'A state.', ':::',
+    'See @def:s.',
+  ].join('\n\n'), { spans: { bits: s => `<b>${s}</b>` } });
+  assert.deepEqual(warnings, []);
+  const refs = [...html.matchAll(/<span data-folio-symbol="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(refs, ['folio-def-T', 'folio-def-G', 'folio-def-T-2']);
+  for (const id of refs) assert.ok(html.includes(`<template id="${id}">`));
+  assert.match(html, /<strong>Time<\/strong>/);
+  assert.match(html, /Generator <b>001<\/b>/);
+  assert.match(html, /Tail <span class="katex">/);
+  assert.ok(html.indexOf('G^j T^k') > html.indexOf('<strong>Time'));
+  assert.ok(html.indexOf('G^j T^k') < html.indexOf('Tail '));
+  assert.match(html, /href="#def:s">Definition 1<\/a>/);
+});
+
+test('only explicit def spans have reminders and they retain the original math markup', () => {
+  const { html, warnings } = dialect([
+    '::: def', 'c = Cap', ':::',
+    'Plain c, $c$, $c=11$, $G^j c T^k$, `c` and ``def:c``.',
+    '::: ralign {#fig:test}', '$c$ & $c=11$', 'Caption: $c$', ':::',
+    '$$c=11$$',
+    'Remember `def:c`.',
+  ].join('\n\n'));
+  assert.deepEqual(warnings, []);
+  assert.equal(html.match(/data-folio-symbol=/g).length, 1);
+  const plain = dialect('$c$').html.trim().slice(3, -4);
+  assert.ok(html.includes(`Remember <span data-folio-symbol="folio-def-c">${plain}</span>.`));
+});
+
+test('a def span before the declaration warns and leaves the letter plain', () => {
+  const { html, warnings } = dialect('`def:G`\n\n::: def\nG = Generator\n:::\n\n`def:G`');
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /def:G.*no preceding/);
+  assert.equal(html.match(/data-folio-symbol=/g).length, 1);
+  assert.ok(html.startsWith(dialect('$G$').html));
+});
+
+test('def diagnoses malformed and duplicate entries and respects code fences', () => {
+  const { html, warnings } = dialect([
+    '::: def', 'T = Time', 'T = Tail', 'GT = Two', 'x = ', ':::',
+    '', '::: def', ':::', '', '```', '::: def', 'X = Sample', ':::', '```',
+  ].join('\n'));
+  assert.match(warnings[0], /line 3.*duplicate T/);
+  assert.match(warnings[1], /line 4.*single letter/);
+  assert.match(warnings[2], /line 5.*single letter/);
+  assert.match(warnings[3], /empty ::: def at line 8/);
+  assert.equal(html.match(/<template /g).length, 1);
+  assert.doesNotMatch(html, /Tail|Two/);
+});
+
 function project(t, files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -297,7 +354,7 @@ test('citations take a locator and sit side by side; several keys in one are rep
 test('sidenotes can continue on indented lines', () => {
   const { html, warnings } = dialect('A note[^n] and text.\n\n[^n]: First line\n    second line\n    third.\n\nNext paragraph.');
   assert.deepEqual(warnings, []);
-  assert.match(html, /<span class="sn-num">\[1\]<\/span>First line\nsecond line\nthird\.<\/span>/);
+  assert.match(html, /<sup class="sn-num">1<\/sup>First line\nsecond line\nthird\.<\/span>/);
   assert.ok(html.includes('<p>Next paragraph.</p>'));
 });
 
@@ -428,8 +485,8 @@ test('title, date, language, abstract and byte-order marks reach the page', asyn
   assert.ok(main.includes('<h1>T &amp; <span class="katex">'));
   assert.ok(main.includes('<div class="author">A &lt;b&gt;</div>'));
   assert.ok(main.includes('<div class="date">2020-01-02</div>'));
-  assert.match(main, /<div class="abstract"><p>One<span class="sn"><span class="sn-ref">\[1\]/);
-  assert.match(main, /Text<span class="sn"><span class="sn-ref">\[2\]/);
+  assert.match(main, /<div class="abstract"><p>One<span class="sn"><sup class="sn-ref">1<\/sup>/);
+  assert.match(main, /Text<span class="sn"><sup class="sn-ref">2<\/sup>/);
   const long = await page(t, { 'paper.md': '---\ntitle: T\n---\n\n::: abstract\nOne.\n\nTwo.\n:::\n' });
   assert.deepEqual(long.warnings, []);
   assert.ok(long.main.includes('<div class="abstract">\n<p>One.</p>\n<p>Two.</p>\n</div>'), long.main);

@@ -26,3 +26,14 @@
 .preview .sn-note { display: none; }  /* its margin isn't there; the note stays one hover away in the text */
 .preview figure.table { overflow: visible; width: min-content; min-width: min(40em, calc(100vw - 3em)); }  /* no inner scrollbar: the popup grows to the table; the caption wraps at a reading width */
 .preview p:last-child { margin-bottom: 0; }
+
+/* Only active reminders get a colour cue, and only on screen. */
+@media screen {
+  [data-folio-symbol][tabindex] { color: var(--symbol-color, #165dcc); cursor: help; }
+}
+.folio-def-preview { padding: .5em .8em; scrollbar-gutter: auto; }
+.folio-def-preview > :is(.ai, .wip) { margin: 0; padding-left: .65em; }
+.folio-def-preview .ai-label { margin: 0 0 .2em; }
+.folio-definition { display: flex; align-items: baseline; gap: .65em; max-width: 28em; }
+.folio-definition > i { font: italic 1.15em KaTeX_Math, serif; }
+@media print { .folio-def-preview { display: none; } }

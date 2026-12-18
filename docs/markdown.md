@@ -64,6 +64,23 @@ Use `aligned`, `gathered`, or a starred environment for several lines. `equation
 
 A `\newcommand` in one formula carries over to later ones, so change it with `\renewcommand`.
 
+### Symbol reminders
+
+Use a `def` block where you introduce notation. Each line pairs one case-sensitive Latin letter (A–Z or a–z) with a short reminder. Inline Markdown, math and plugin spans work in the reminder.
+
+```markdown
+::: def
+v = Speed in metres per second
+t = Time in seconds
+:::
+
+At constant speed `def:v`, the distance travelled in time `def:t` is $vt$.
+```
+
+Write `` `def:v` `` wherever the reader might need a reminder. The letter appears in blue on screen. Hover, tap or tab to it to see the reminder. Escape dismisses it. Ordinary math such as `$v$` and `$vt$` stays plain in prose and figures alike.
+
+Each mention uses the most recent preceding declaration for that letter. A missing declaration produces a build warning. The `def` block takes up no space and has no number. Use `::: definition` for a numbered statement. Symbol previews require Folio's default navigation.
+
 ## Statements and proofs
 
 `theorem`, `lemma`, `proposition`, `corollary`, `conjecture`, `definition`, and `remark` work out of the box:
@@ -125,7 +142,7 @@ Use `@sec:background`, `@lem:identity`, `@proof:identity`, `@eq:energy`, `@tab:v
 
 A reference needs something to show. A block with an ID but no number, such as `::: note {#note:x}`, is an anchor you can link to with `[text](#note:x)`, and `@note:x` warns.
 
-Write `A sentence.[^detail]` and define the note with `[^detail]: More detail.` elsewhere in the document; indent following lines to continue the note, which is a single paragraph. The first mention places the note in the margin; later mentions reuse its number.
+Write `A sentence.[^detail]` and define the note with `[^detail]: More detail.` elsewhere in the document. Indent following lines to continue the note. The first mention puts matching superscript numbers in the text and the margin. Later mentions reuse the number. After a formula with an exponent, put the mark after the punctuation, as in `$x^2$,[^detail]`.
 
 ## Citations
 

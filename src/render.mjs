@@ -147,6 +147,28 @@ const statementKinds = {
 };
 
 const builtinKinds = {
+  // Store the reminder once. Its contents can include a project's span plugins.
+  def: {
+    figure: false,
+    lex(body, t, api) {
+      t.defs = new Map();
+      for (const [i, line] of body.split('\n').entries()) {
+        if (!line.trim()) continue;
+        const where = t.line ? ` at line ${t.line + i + 1}` : '';
+        const match = /^([a-zA-Z])\s*=\s*(.+)$/.exec(line.trim());
+        if (!match) { api.warn(`::: def${where}: expected a single letter and a reminder, as in G = Generator`); continue; }
+        const [, symbol, text] = match;
+        if (t.defs.has(symbol)) { api.warn(`::: def${where}: duplicate ${symbol}, keeping the first`); continue; }
+        t.defs.set(symbol, api.inline(text));
+      }
+      if (!body.trim()) api.warn(`empty ::: def${t.line ? ' at line ' + t.line : ''}`);
+    },
+    render(t, api) {
+      return [...t.defs].map(([symbol, text]) =>
+        `<template id="${api.defineSymbol(symbol)}"><div class="folio-definition"><i>${symbol}</i><span>${api.parseInline(text)}</span></div></template>\n`
+      ).join('');
+    },
+  },
   ai: {
     figure: false,
     render(t, api) {
@@ -212,7 +234,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
     if (Object.hasOwn(kinds, k) || Object.hasOwn(builtinKinds, k)) warn(`block kind ${k}: a plugin overrides the existing kind`);
     blocks[k] = v;
   }
-  const spanTable = { __proto__: null, ...spans }, fenceTable = { __proto__: null, ...fences };
+  const spanTable = { __proto__: null, def: symbolSpan, ...spans }, fenceTable = { __proto__: null, ...fences };
   const texMacros = {}; // shared by all math, so \newcommand carries over
 
   const labels = new Map();                       // id -> { text } or, for a block with no number, { kind, line }
@@ -261,6 +283,23 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
     usedIds.add(out);
     return out;
   };
+
+  // Resolve only explicit `def:G` spans. A second declaration gets a fresh id
+  // so previous mentions keep pointing to the meaning they were given.
+  const symbolIds = new Map();
+  function defineSymbol(symbol) {
+    const id = uniqueId(`folio-def-${symbol}`);
+    symbolIds.set(symbol, id);
+    return id;
+  }
+  function symbolSpan(symbol) {
+    const id = symbolIds.get(symbol);
+    if (!id) {
+      warn(`def:${symbol}: no preceding ::: def entry for this symbol`);
+      return /^[a-zA-Z]$/.test(symbol) ? tex(symbol, false) : false;
+    }
+    return `<span data-folio-symbol="${id}">${tex(symbol, false)}</span>`;
+  }
 
   // ---------------------------------------------------------------------------
   // Sections: numbered once lexing is done (a heading's inline tokens are queued until then),
@@ -437,7 +476,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
     renderer(t) {
       const P = this.parser;
       const api = {
-        ctx, warn, esc,
+        ctx, warn, esc, defineSymbol,
         parse: tokens => P.parse(tokens),
         parseInline: tokens => P.parseInline(tokens),
         /** The block's own wrapper: <div class="kind …" id> and, when it is a numbered figure, the
@@ -594,11 +633,12 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
     },
     renderer(t) {
       const body = sidenotes.defs.get(t.id);
-      if (body === undefined) { warn(`sidenote ${t.id} has no definition`); return '<span class="sn-ref bad">[?]</span>'; }
-      if (sidenotes.nums.has(t.id)) return `<span class="sn-ref">[${sidenotes.nums.get(t.id)}]</span>`; // later mentions: mark only
-      const n = sidenotes.nums.size + 1;
+      if (body === undefined) { warn(`sidenote ${t.id} has no definition`); return '<sup class="sn-ref bad">?</sup>'; }
+      const n = sidenotes.nums.get(t.id) ?? sidenotes.nums.size + 1;
+      const mark = `<sup class="sn-ref">${n}</sup>`;
+      if (sidenotes.nums.has(t.id)) return mark;
       sidenotes.nums.set(t.id, n);
-      return `<span class="sn"><span class="sn-ref">[${n}]</span><span class="sn-note"><span class="sn-num">[${n}]</span>${this.parser.parseInline(body)}</span></span>`;
+      return `<span class="sn">${mark}<span class="sn-note"><sup class="sn-num">${n}</sup>${this.parser.parseInline(body)}</span></span>`;
     },
   };
 

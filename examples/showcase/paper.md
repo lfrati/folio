@@ -27,6 +27,19 @@ $$
 $$ {#eq:square}
 :::
 
+## Symbol reminders
+
+Hover or tap either blue letter in the sentence. Both letters in the formula stay plain.
+
+::: example
+::: def
+v = Speed in metres per second
+t = Time in seconds
+:::
+
+At constant speed `def:v`, the distance travelled in time `def:t` is $vt$.
+:::
+
 # Statements and proofs
 
 Theorems, lemmas, definitions, and the other common statements are numbered for you, and the config can add more. Proofs get an end marker automatically.
