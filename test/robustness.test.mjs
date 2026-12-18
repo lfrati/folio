@@ -188,6 +188,48 @@ test('sections can be referenced in both directions', () => {
   assert.deepEqual(renderer.headings.map(h => h.id), ['sec:intro', 'sec-sub', 'sec:back', 'sec:sub']);
 });
 
+test('appendices have lettered headings, contents and cross-references in both directions', async t => {
+  const { html, warnings } = await page(t, { 'paper.md': `# Results {#sec:results}
+
+See @app:details and @sec:case.
+
+# Details {#app:details}
+
+## Calculation {#sec:case}
+
+See @sec:results.
+
+# Notes {#app:notes}
+
+## Examples
+
+See @app:details and @app:notes.
+
+# Afterword {#sec:end}` });
+  assert.deepEqual(warnings, []);
+  for (const [id, label, title] of [
+    ['sec:results', '1', 'Results'], ['app:details', 'Appendix A', 'Details'],
+    ['sec:case', 'A.1', 'Calculation'], ['app:notes', 'Appendix B', 'Notes'],
+    ['sec-examples', 'B.1', 'Examples'], ['sec:end', '2', 'Afterword'],
+  ]) {
+    const text = `<span class="secno">${label}</span>${title}`;
+    assert.ok(html.includes(`id="${id}">${text}`), id);
+    assert.ok(html.includes(`href="#${id}">${text}`), id);
+  }
+  for (const [id, label] of [['app:details', 'Appendix A'], ['app:notes', 'Appendix B'],
+    ['sec:case', 'Appendix A.1'], ['sec:results', 'Section 1']]) {
+    assert.ok(html.includes(`<a class="ref" href="#${id}">${label}</a>`), id);
+  }
+});
+
+test('plain headings opt out of appendix lettering and letters continue beyond Z', () => {
+  const sections = Array.from({ length: 27 }, (_, i) => '# More {#app:x' + i + '}');
+  const { html, warnings } = dialect(['# Extra {#app:extra -}', ...sections, 'See @app:extra and @app:x26.'].join('\n\n'));
+  assert.deepEqual(warnings, []);
+  assert.ok(html.includes('href="#app:extra">Extra</a>'));
+  assert.ok(html.includes('href="#app:x26">Appendix AA</a>'));
+});
+
 test('heading ids handle any words, and never collide with each other or with blocks', () => {
   const { html, warnings } = dialect('## First\n\n# Résumé\n\n# Résumé\n\n# !!!\n\n# $x$\n\n# Clash {#fig:a}\n\n::: center {#fig:a}\nx\n:::\n\n# Sec\n\n::: note {#sec-sec}\ny\n:::');
   assert.ok(html.includes('<h2 id="sec-first"><span class="secno">1</span>First</h2>'), 'no section 0.1');

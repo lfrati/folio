@@ -1,3 +1,16 @@
+/* One temporary band over the line containing the original link. */
+.folio-return-line {
+  pointer-events: none; z-index: 1; border-radius: .15em;
+  background: #ffce4770; mix-blend-mode: multiply;
+  animation: folio-return-fade 1.6s ease-out both;
+}
+@keyframes folio-return-fade {
+  0%, 30% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .folio-return-line { animation: none; } }
+@media print { .folio-return-line { display: none; } }
+
 /* hover preview of a cross-referenced block (see navigation.js) */
 .preview {
   position: fixed; z-index: 10; box-sizing: border-box;

@@ -13,7 +13,7 @@ abstract: What the paper is about.
 
 # Introduction
 ## Background {#sec:background}
-# Appendix {-}
+# Supporting calculations {#app:calculations}
 ```
 
 | Key | Meaning |
@@ -27,6 +27,24 @@ abstract: What the paper is about.
 Each key takes one line, with a plain or quoted value. Lines starting with `#` are comments; a `#` later in a line is part of the value. Unknown keys and other YAML forms, such as lists and `|` blocks, produce warnings.
 
 The first two heading levels appear in the table of contents and are numbered. Add `{-}` to leave a heading unnumbered, `{#sec:id}` to give it an ID you can reference, or both as `{#sec:id -}`.
+
+### Appendices
+
+Give a top-level heading an ID starting with `app:`. Folio letters these headings in order and includes them in the contents. A later regular heading resumes the main section numbers. Use `{-}` for an unnumbered heading as usual.
+
+```markdown
+# Results
+
+See @app:calculations for the proof and @sec:example for a worked example.
+
+# Supporting calculations {#app:calculations}
+
+## A worked example {#sec:example}
+```
+
+The links read “Appendix A” and “Appendix A.1”. A second appendix starts at B.
+
+After following an internal link, use your browser's Back command. Folio briefly highlights the line where you followed the link. This works for cross-references, citations, contents entries and ordinary links to anchors in the same document. Forward navigation and direct visits leave the page unmarked.
 
 ## Math
 

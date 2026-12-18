@@ -55,6 +55,8 @@ Give referenced elements stable IDs such as `sec:methods`, `lem:identity`, `proo
 
 Use [Plugins](plugins.md) when a reusable document construct needs custom rendering. Use [Configuration and API](getting-started.md) for programmatic builds and CSS controls.
 
+For an appendix use a top-level heading such as `# Calculations {#app:calculations}` and cite it with `@app:calculations`. Folio supplies the letter and highlights the source line when readers go back.
+
 ## Validate edits
 
 Run `npm run build` and resolve warnings about missing references, invalid math, malformed blocks, failing plugins, or missing local images; the build exits with status 1 until there are none. For layout or interactive changes, inspect the generated document in a desktop browser.

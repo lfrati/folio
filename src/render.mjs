@@ -85,6 +85,17 @@ const CITE = /^\[\s*@(\w(?:[\w:./+-]*\w)?)(?:(?:\s*,\s*|\s+)([^\s;@][^;@]*?))?\s
 // `# Heading {-}`, `{#sec:id}`, `{#sec:id -}`: read off the end of the heading's last text token.
 const HEADING_ATTRS = new RegExp(String.raw`[ \t]*\{[ \t]*(?:#(${ID}))?[ \t]*(-)?[ \t]*\}[ \t]*$`);
 
+// Lettered appendices have a counter of their own: A, …, Z, AA, … .
+function appendixLetter(n) {
+  let word = '';
+  while (n > 0) {
+    n--;
+    word = String.fromCharCode(65 + n % 26) + word;
+    n = Math.floor(n / 26);
+  }
+  return word;
+}
+
 const NOT_WORDS = new Set(['math', 'sidenoteRef', 'html']);
 
 /** A heading's copy for the table of contents: no notes or comments, and an image's text. Links go after rendering. */
@@ -209,7 +220,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
   let equations = 0, figures = 0;
   const headings = [];                            // { depth, num, text, id } in document order
   const usedIds = new Set();
-  const sec = { h1: 0, h2: 0 };
+  const sec = { h1: 0, h2: 0, appendices: 0, appendix: '' };
   const sidenotes = { defs: new Map(), nums: new Map() };
   const cited = new Set();
   let aiDrafts = 0;
@@ -274,14 +285,25 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
       plain = !!attrs[2];
       last.text = last.raw = last.text.slice(0, attrs.index);
     }
-    let num = '';
-    if (!plain) {
-      if (t.depth === 1) { sec.h1++; sec.h2 = 0; num = `${sec.h1}`; }
-      else if (t.depth === 2) { sec.h2++; num = sec.h1 ? `${sec.h1}.${sec.h2}` : `${sec.h2}`; }
+    let num = '', label = '';
+    if (t.depth === 1) {
+      sec.appendix = '';
+      if (!plain) {
+        sec.h2 = 0;
+        if (id?.startsWith('app:')) {
+          sec.appendix = appendixLetter(++sec.appendices);
+          label = num = `Appendix ${sec.appendix}`;
+        } else num = String(++sec.h1);
+      }
+    } else if (t.depth === 2 && !plain) {
+      const parent = sec.appendix || sec.h1;
+      sec.h2++;
+      num = parent ? `${parent}.${sec.h2}` : String(sec.h2);
+      if (sec.appendix) label = `Appendix ${num}`;
     }
     const words = wordsOf(t.tokens).trim();
     let anchor;
-    if (id && setLabel(id, { text: num ? `Section ${num}` : esc(words) || 'Section' })) anchor = id;
+    if (id && setLabel(id, { text: label || (num ? `Section ${num}` : esc(words) || 'Section') })) anchor = id;
     else {
       const slug = words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
       anchor = uniqueId(id ?? (slug ? `sec-${slug}` : 'sec'));

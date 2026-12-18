@@ -37,7 +37,7 @@ Paths resolve relative to the config file, so the build works from another direc
 | `out` | `paper.html` | HTML output; parent directories are created |
 | `style` | `null` | Optional CSS appended after the default styles |
 | `theme` | `true` | Include the default paper theme; set `false` for a custom theme |
-| `navigation` | `true` | Include TOC highlighting and reference preview scripts/styles |
+| `navigation` | `true` | Include TOC highlighting, source line highlighting on Back and reference previews |
 | `bib` | `refs.bib` | Bibliography; missing files are allowed |
 | `plugins` | `plugins` | Folder of plugin `.mjs` files; missing folders are allowed |
 | `kinds` | `{}` | Statement types beyond the [built-in ones](markdown.md#statements-and-proofs), or new names and styles for them |
