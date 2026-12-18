@@ -239,7 +239,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
   const sec = { h1: 0, h2: 0, appendices: 0, appendix: '' };
   const sidenotes = { defs: new Map(), nums: new Map() };
   const cited = new Set();
-  let aiDrafts = 0;
+  let aiDrafts = 0, hasWideBlocks = false;
   // the texts being lexed, innermost last: the document, then each nested block body.
   // `kind` is the enclosing block's kind (null for the document), `base` the line number
   // of the text's first line, 0 if unknown. A tokenizer's remaining source is a suffix of
@@ -435,6 +435,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
         braces = null;
       }
       const attrs = parseAttrs(braces ? braces[1] : '', complain);
+      if (attrs.classes.includes('wide')) hasWideBlocks = true;
       const bodyStart = Math.min(nl + 1, src.length);
       const { bodyEnd, rawEnd, caption } = scan(src, bodyStart, kind, lineNo);
       let body = src.slice(bodyStart, bodyEnd);
@@ -738,6 +739,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
     uniqueId,
     labels, headings, sidenotes, cited,
     get aiDrafts() { return aiDrafts; },
+    get hasWideBlocks() { return hasWideBlocks; },
     /** Warnings that need the whole document rendered. */
     finish() {
       for (const id of sidenotes.defs.keys()) if (!sidenotes.nums.has(id)) warn(`sidenote ${id} is never referenced`);

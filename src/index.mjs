@@ -107,6 +107,7 @@ export async function render(config, flags = {}) {
     ...hooks.styles,
   ];
   const scripts = [
+    ...(config.theme !== false && R.hasWideBlocks ? [path.join(ASSETS_DIR, 'wide.js')] : []),
     ...(config.navigation === false ? [] : [path.join(ASSETS_DIR, 'navigation.js')]),
     ...hooks.browser,
   ];

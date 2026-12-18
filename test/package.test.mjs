@@ -75,6 +75,18 @@ test('custom theme overrides and navigation opt-out work', async t => {
   assert.ok(!result.html.includes('Cross-reference previews:'));
 });
 
+test('only documents with wide blocks in the default theme need the margin layout script', async t => {
+  const dir = temporary(t);
+  const config = await loadConfig(document(dir));
+  const hasLayout = result => result.dependencies.includes(path.join(root, 'assets/wide.js'));
+  assert.equal(hasLayout(await render(config)), false);
+  fs.appendFileSync(config.src, '\n::: center {#fig:diagram .wide}\nDiagram\nCaption: A wide figure.\n:::\n');
+  const result = await render({ ...config, navigation: false });
+  assert.equal(hasLayout(result), true);
+  assert.match(result.html, /<figure class="fig captioned" id="fig:diagram"><div class="center wide">/);
+  assert.equal(hasLayout(await render({ ...config, theme: false })), false);
+});
+
 test('plugin browser assets execute and unsupported modules produce diagnostics', async t => {
   const dir = temporary(t);
   const config = await loadConfig(document(dir));
@@ -149,7 +161,7 @@ test('the packed package installs and builds in a separate project', t => {
   // npm 12 keys this report by package name; earlier versions return an array.
   const packed = Object.values(JSON.parse(command('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', dir], root)))[0];
   const files = new Set(packed.files.map(file => file.path));
-  for (const file of ['src/index.mjs', 'src/frontmatter.mjs', 'assets/theme.css', 'assets/navigation.js', 'assets/navigation.css', 'bin/folio.mjs', 'src/init.mjs', 'docs/agents.md', 'docs/dependencies.md', 'LICENSE', 'examples/showcase/images/triangle.svg']) {
+  for (const file of ['src/index.mjs', 'src/frontmatter.mjs', 'assets/theme.css', 'assets/wide.js', 'assets/navigation.js', 'assets/navigation.css', 'bin/folio.mjs', 'src/init.mjs', 'docs/agents.md', 'docs/dependencies.md', 'LICENSE', 'examples/showcase/images/triangle.svg']) {
     assert.ok(files.has(file), `package is missing ${file}`);
   }
   assert.ok(!files.has('package-lock.json'));

@@ -157,6 +157,25 @@ li { margin: .2em 0; }
 /* a note floats out of its block's margin rule, so it carries its own */
 .ai .sn-note, .wip .sn-note { border-left: 2px solid var(--mark); padding-left: .5em; }
 
+/* Wide blocks share the right margin with sidenotes. Only wide.js enables
+   the extension, so print and script-free copies keep the original column. */
+@media screen {
+  main .folio-wide { margin-right: calc(-1 * var(--folio-extension)); }
+  main .folio-wide > figcaption { max-width: var(--content-width); margin-inline: auto; }
+  main .wide.center:has(> :is(img, svg):only-child, > p:only-child > img:only-child) {
+    grid-template-columns: minmax(0, 1fr); justify-items: stretch;
+  }
+  main .wide.center > :is(img, svg):only-child,
+  main .wide.center > p:only-child > img:only-child { width: 100%; height: auto; margin-inline: 0; }
+  main .sn-note { translate: 0 var(--folio-drop); }
+  /* A marker in the caption still belongs to the ordinary note column. */
+  main .folio-wide:has(.sn-note) { position: relative; }
+  main .folio-wide .sn-note {
+    position: absolute; right: calc(var(--folio-extension) - var(--sn-width) - var(--sn-gap));
+    margin-inline: 0; text-align: left;
+  }
+}
+
 /* references */
 .references ol { list-style: none; padding: 0; }
 .references li { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: .5em; overflow-wrap: anywhere; }

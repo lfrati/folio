@@ -12,13 +12,20 @@
   <p id="folio-symbol-tooltip">Existing description</p>
   <p><span data-folio-symbol="letter" aria-describedby="folio-symbol-tooltip">v</span></p>
   <p><a href="#end">First link</a></p>
-  <p><a href="#end" class="ref">Second link</a> and <a class="ref" href="#diagram">Figure</a></p>
+  <p><a href="#end" class="ref">Second link</a> and <a class="ref" href="#diagram">Figure</a>
+    <span class="sn"><sup class="sn-ref">1</sup><span class="sn-note" id="first">First note</span></span>
+  </p>
   <figure id="diagram" class="fig">
-    <div class="ralign" style="container-type:inline-size"><span style="font-size:3cqi">Pattern</span></div>
+    <div class="ralign wide" style="container-type:inline-size"><span style="font-size:3cqi">Pattern</span></div>
     <span class="figno">Fig. 1</span>
+  </figure>
+  <figure id="second" class="fig captioned">
+    <div class="center wide">Another wide figure</div>
+    <figcaption>Caption with a note<span class="sn"><sup class="sn-ref">2</sup><span class="sn-note" id="last">Second note</span></span></figcaption>
   </figure>
   <h2 id="end" style="margin-top:110vh; margin-bottom:110vh">Destination</h2>
 </main>
+<script src="../assets/wide.js"></script>
 <script src="../assets/navigation.js"></script>
 <script>
 const find = selector => document.querySelector(selector);
@@ -36,6 +43,21 @@ function check(ok, message) {
   if (!ok) throw new Error(message);
 }
 async function run() {
+  const rect = selector => find(selector).getBoundingClientRect();
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const settle = async () => { await frame(); await frame(); await frame(); };
+  const edge = document.documentElement.clientWidth - parseFloat(getComputedStyle(find('main')).paddingRight);
+  check(Math.abs(rect('#diagram').right - edge) < 1, 'Figure did not reach the right gutter');
+  check(rect('#first').bottom < rect('#diagram').top, 'A short note moved unnecessarily');
+  find('#first').style.minHeight = '100px';
+  await settle();
+  check(rect('#first').top > rect('#second').bottom, 'A tall note overlaps the figures');
+  check(rect('#last').top > rect('#first').bottom, 'Notes did not stack in order');
+  check(Math.abs(rect('#last').right - rect('#first').right) < 1, 'Caption note missed the margin');
+  find('#first').style.minHeight = '';
+  await settle();
+  check(rect('#first').bottom < rect('#diagram').top, 'Note did not return to its marker');
+
   const letter = find('[data-folio-symbol]');
   const previous = letter.getAttribute('aria-describedby');
   check(letter.tabIndex === 0, 'Reminder missing from tab order');
@@ -50,6 +72,7 @@ async function run() {
   figure.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
   await new Promise(resolve => setTimeout(resolve, 200));
   check(find('.preview .ralign > span')?.offsetWidth > 0, 'Collapsed figure preview');
+  check(rect('.preview').right <= document.documentElement.clientWidth, 'Wide figure escaped its preview');
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
   const link = find('main .ref');

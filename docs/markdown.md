@@ -136,6 +136,8 @@ Caption: The experimental setup.
 :::
 ```
 
+Add `.wide` to a large figure, table or interactive block, for example `::: center {#fig:example .wide}`. On screen the default theme extends it into the right margin and moves any overlapping sidenotes below the caption. Print and readers with JavaScript disabled keep the usual column width.
+
 Local images are resolved relative to the Markdown source and embedded as data URLs, including PNG, JPEG, GIF, SVG, WebP, AVIF, BMP, and ICO files. Remote URLs remain external; missing local images produce build warnings.
 
 ## References and sidenotes
