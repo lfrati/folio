@@ -59,6 +59,40 @@ test('only explicit def spans have reminders and they retain the original math m
   assert.ok(html.includes(`Remember <span data-folio-symbol="folio-def-c">${plain}</span>.`));
 });
 
+test('a hidden reminder cannot claim a visible label or the first use of a sidenote', () => {
+  const { html, warnings } = dialect([
+    '::: def {#def:s}', 'X = **Example[^second]**', ':::',
+    '::: definition {#def:s}', 'One[^first], two[^second], again[^second].', ':::',
+    'See @def:s.', '[^first]: First note.', '[^second]: Second note.',
+  ].join('\n\n'));
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /::: def at line 1.*ignoring attributes/);
+  assert.match(warnings[1], /::: def.*sidenote second/);
+  assert.match(html, /<strong>Example<\/strong><\/span><\/div><\/template>/);
+  assert.match(html, /href="#def:s">Definition 1<\/a>/);
+  assert.deepEqual([...html.matchAll(/<sup class="sn-ref">(\d+)<\/sup>/g)].map(m => m[1]), ['1', '2', '2']);
+  assert.equal(html.match(/Second note/g).length, 1);
+  assert.match(html, /<sup class="sn-num">2<\/sup>Second note/);
+});
+
+test('reminders inside statements and proofs do not move the head or QED to a separate line', () => {
+  const { html, warnings } = dialect([
+    '::: lemma', '::: def', 'G = Generator', ':::',
+    'Use `def:G` twice, `def:G`.', ':::',
+    '::: proof', 'Done.', '::: def', 'G = Group', ':::', ':::',
+  ].join('\n\n'));
+  assert.deepEqual(warnings, []);
+  assert.match(html, /Lemma 1\.<\/span> Use /);
+  assert.equal(html.match(/data-folio-symbol="folio-def-G"/g).length, 2);
+  assert.match(html, /Done\. <span class="qed">/);
+});
+
+test('a plugin that takes over the def prefix is diagnosed and keeps its output', () => {
+  const { html, warnings } = dialect('`def:X`', { spans: { def: x => `<b>${x}</b>` } });
+  assert.match(warnings[0], /span def: .*overrides/);
+  assert.equal(html, '<p><b>X</b></p>\n');
+});
+
 test('a def span before the declaration warns and leaves the letter plain', () => {
   const { html, warnings } = dialect('`def:G`\n\n::: def\nG = Generator\n:::\n\n`def:G`');
   assert.equal(warnings.length, 1);
@@ -277,6 +311,16 @@ See @app:details and @app:notes.
     ['sec:case', 'Appendix A.1'], ['sec:results', 'Section 1']]) {
     assert.ok(html.includes(`<a class="ref" href="#${id}">${label}</a>`), id);
   }
+});
+
+test('an unnumbered heading preserves the current appendix and its subsection counter', () => {
+  const { renderer, warnings, html } = dialect([
+    '# Main', '## Topic', '# Details {#app:x}', '## Case', '# Lab {-}', '## Data {#sec:data}',
+    '# More {#app:y}', '## More cases', '# Results', '## Summary', 'See @sec:data.',
+  ].join('\n\n'));
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(renderer.headings.map(h => h.num), ['1', '1.1', 'Appendix A', 'A.1', '', 'A.2', 'Appendix B', 'B.1', '2', '2.1']);
+  assert.match(html, /href="#sec:data">Appendix A.2<\/a>/);
 });
 
 test('plain headings opt out of appendix lettering and letters continue beyond Z', () => {

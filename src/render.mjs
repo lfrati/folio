@@ -10,7 +10,7 @@
 // references work.
 //
 // `::: kind … :::` blocks are dispatched through a registry of block kinds (see
-// BLOCK KINDS below). The built-in kinds (ai, proof, table, ralign, lalign and the
+// BLOCK KINDS below). The built-in kinds (def, ai, proof, table, ralign, lalign and the
 // common statements), the theorem kinds of the config and the kinds a plugin
 // registers all use the same interface. Plugins also extend the inline dialect:
 // `spans` (code spans with a registered prefix, `pat:1011`), `fences` (fenced blocks
@@ -146,29 +146,21 @@ const statementKinds = {
   remark: { name: 'Remark', style: 'defn' },
 };
 
-const builtinKinds = {
-  // Store the reminder once. Its contents can include a project's span plugins.
-  def: {
-    figure: false,
-    lex(body, t, api) {
-      t.defs = new Map();
-      for (const [i, line] of body.split('\n').entries()) {
-        if (!line.trim()) continue;
-        const where = t.line ? ` at line ${t.line + i + 1}` : '';
-        const match = /^([a-zA-Z])\s*=\s*(.+)$/.exec(line.trim());
-        if (!match) { api.warn(`::: def${where}: expected a single letter and a reminder, as in G = Generator`); continue; }
-        const [, symbol, text] = match;
-        if (t.defs.has(symbol)) { api.warn(`::: def${where}: duplicate ${symbol}, keeping the first`); continue; }
-        t.defs.set(symbol, api.inline(text));
-      }
-      if (!body.trim()) api.warn(`empty ::: def${t.line ? ' at line ' + t.line : ''}`);
-    },
-    render(t, api) {
-      return [...t.defs].map(([symbol, text]) =>
-        `<template id="${api.defineSymbol(symbol)}"><div class="folio-definition"><i>${symbol}</i><span>${api.parseInline(text)}</span></div></template>\n`
-      ).join('');
-    },
-  },
+function lexSymbols(body, t, api) {
+  t.defs = new Map();
+  for (const [i, line] of body.split('\n').entries()) {
+    if (!line.trim()) continue;
+    const where = t.line ? ` at line ${t.line + i + 1}` : '';
+    const match = /^([a-zA-Z])\s*=\s*(.+)$/.exec(line.trim());
+    if (!match) { api.warn(`::: def${where}: expected a single letter and a reminder, as in G = Generator`); continue; }
+    const [, symbol, text] = match;
+    if (t.defs.has(symbol)) { api.warn(`::: def${where}: duplicate ${symbol}, keeping the first`); continue; }
+    t.defs.set(symbol, api.inline(text));
+  }
+  if (!body.trim()) api.warn(`empty ::: def${t.line ? ' at line ' + t.line : ''}`);
+}
+
+const commonKinds = {
   ai: {
     figure: false,
     render(t, api) {
@@ -222,6 +214,7 @@ function renderRows(t, api) {
  *   resolveImage optional image URL transform; the full-page builder embeds local files
  */
 export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bib = new Map(), spans, fences, comments = [], ctx = {}, resolveImage = href => href }) {
+  const builtinKinds = { ...commonKinds, def: { lex: lexSymbols, render: renderSymbols } };
   // A document can't reach Object.prototype through these (`::: constructor`).
   const blocks = { __proto__: null, ...builtinKinds };
   for (const [k, v] of Object.entries(statementKinds)) blocks[k] = theoremKind(v);
@@ -234,6 +227,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
     if (Object.hasOwn(kinds, k) || Object.hasOwn(builtinKinds, k)) warn(`block kind ${k}: a plugin overrides the existing kind`);
     blocks[k] = v;
   }
+  if (Object.hasOwn(spans ?? {}, 'def')) warn('span def: a plugin overrides the built-in symbol reminder');
   const spanTable = { __proto__: null, def: symbolSpan, ...spans }, fenceTable = { __proto__: null, ...fences };
   const texMacros = {}; // shared by all math, so \newcommand carries over
 
@@ -286,19 +280,28 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
 
   // Resolve only explicit `def:G` spans. A second declaration gets a fresh id
   // so previous mentions keep pointing to the meaning they were given.
-  const symbolIds = new Map();
-  function defineSymbol(symbol) {
-    const id = uniqueId(`folio-def-${symbol}`);
-    symbolIds.set(symbol, id);
-    return id;
+  const symbols = new Map();
+  let inReminder = false;
+  function renderSymbols(t, api) {
+    let html = '';
+    inReminder = true;
+    try {
+      for (const [symbol, tokens] of t.defs) {
+        const id = uniqueId(`folio-def-${symbol}`);
+        symbols.set(symbol, { id });
+        html += `<template id="${id}"><div class="folio-definition"><i>${symbol}</i><span>${api.parseInline(tokens)}</span></div></template>\n`;
+      }
+    } finally { inReminder = false; }
+    return html;
   }
   function symbolSpan(symbol) {
-    const id = symbolIds.get(symbol);
-    if (!id) {
+    const entry = symbols.get(symbol);
+    if (!entry) {
       warn(`def:${symbol}: no preceding ::: def entry for this symbol`);
       return /^[a-zA-Z]$/.test(symbol) ? tex(symbol, false) : false;
     }
-    return `<span data-folio-symbol="${id}">${tex(symbol, false)}</span>`;
+    entry.html ??= `<span data-folio-symbol="${entry.id}">${tex(symbol, false)}</span>`;
+    return entry.html;
   }
 
   // ---------------------------------------------------------------------------
@@ -325,15 +328,12 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
       last.text = last.raw = last.text.slice(0, attrs.index);
     }
     let num = '', label = '';
-    if (t.depth === 1) {
-      sec.appendix = '';
-      if (!plain) {
-        sec.h2 = 0;
-        if (id?.startsWith('app:')) {
-          sec.appendix = appendixLetter(++sec.appendices);
-          label = num = `Appendix ${sec.appendix}`;
-        } else num = String(++sec.h1);
-      }
+    // An unnumbered heading leaves both the parent and its counter alone.
+    if (t.depth === 1 && !plain) {
+      sec.h2 = 0;
+      sec.appendix = id?.startsWith('app:') ? appendixLetter(++sec.appendices) : '';
+      if (sec.appendix) label = num = `Appendix ${sec.appendix}`;
+      else num = String(++sec.h1);
     } else if (t.depth === 2 && !plain) {
       const parent = sec.appendix || sec.h1;
       sec.h2++;
@@ -427,13 +427,17 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
       if (!open) { warn(`malformed ${line.trim()}${at(lineNo)}: a block opens with ::: kind {attributes}`); return; }
       const [, kind, rest] = open;
       const complain = message => warn(`::: ${kind}${at(lineNo)}: ${message}`);
-      const braces = rest ? /^\{(.*)\}$/.exec(rest) : null;
+      let braces = rest ? /^\{(.*)\}$/.exec(rest) : null;
       if (rest && !braces) complain(`cannot read "${rest}"; attributes go in braces, as in {#id .class key="value"}`);
+      const def = blocks[kind] ?? generic;
+      if (def === builtinKinds.def && braces) {
+        complain('symbol reminders have no visible block, ignoring attributes');
+        braces = null;
+      }
       const attrs = parseAttrs(braces ? braces[1] : '', complain);
       const bodyStart = Math.min(nl + 1, src.length);
       const { bodyEnd, rawEnd, caption } = scan(src, bodyStart, kind, lineNo);
       let body = src.slice(bodyStart, bodyEnd);
-      const def = blocks[kind] ?? generic;
       if (kind === 'ai') aiDrafts++;
       const t = {
         type: 'container', raw: src.slice(0, rawEnd), kind, attrs, line: lineNo,
@@ -476,7 +480,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
     renderer(t) {
       const P = this.parser;
       const api = {
-        ctx, warn, esc, defineSymbol,
+        ctx, warn, esc,
         parse: tokens => P.parse(tokens),
         parseInline: tokens => P.parseInline(tokens),
         /** The block's own wrapper: <div class="kind …" id> and, when it is a numbered figure, the
@@ -494,7 +498,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
           if (t.headPlaced) return;
           t.headPlaced = true;
           const tok = { type: 'thmHead', raw: '', text, title: t.title, titleReplaces };
-          const i = t.tokens.findIndex(x => !PASSIVE.has(x.type));
+          const i = t.tokens.findIndex(x => !passive(x));
           if (i >= 0 && t.tokens[i].type === 'paragraph') t.tokens[i].tokens.unshift(tok);
           else t.tokens.splice(i < 0 ? t.tokens.length : i, 0, { type: 'paragraph', raw: '', text: '', tokens: [tok] });
         },
@@ -504,7 +508,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
           t.qedPlaced = true;
           const tok = { type: 'qed', raw: '' };
           let i = t.tokens.length - 1;
-          while (i >= 0 && PASSIVE.has(t.tokens[i].type)) i--;
+          while (i >= 0 && passive(t.tokens[i])) i--;
           if (i >= 0 && t.tokens[i].type === 'paragraph') t.tokens[i].tokens.push(tok);
           else t.tokens.push({ type: 'paragraph', raw: '', text: '', tokens: [tok] });
         },
@@ -520,6 +524,7 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
     },
   };
   const PASSIVE = new Set(['space', 'html', 'sidenoteDef', 'containerStray']); // tokens that are not content
+  const passive = t => PASSIVE.has(t.type) || (t.type === 'container' && blocks[t.kind] === builtinKinds.def);
   const containerStray = { name: 'containerStray', renderer: () => '' };
   const thmHead = {
     name: 'thmHead',
@@ -632,11 +637,16 @@ export function createRenderer({ warn, kinds = {}, blocks: pluginBlocks = {}, bi
       if (m) return { type: 'sidenoteRef', raw: m[0], id: m[1] };
     },
     renderer(t) {
+      if (inReminder) {
+        warn(`::: def: put sidenote ${t.id} in the visible text, omitting it from the reminder`);
+        return '';
+      }
       const body = sidenotes.defs.get(t.id);
       if (body === undefined) { warn(`sidenote ${t.id} has no definition`); return '<sup class="sn-ref bad">?</sup>'; }
-      const n = sidenotes.nums.get(t.id) ?? sidenotes.nums.size + 1;
+      const previous = sidenotes.nums.get(t.id);
+      const n = previous ?? sidenotes.nums.size + 1;
       const mark = `<sup class="sn-ref">${n}</sup>`;
-      if (sidenotes.nums.has(t.id)) return mark;
+      if (previous !== undefined) return mark;
       sidenotes.nums.set(t.id, n);
       return `<span class="sn">${mark}<span class="sn-note"><sup class="sn-num">${n}</sup>${this.parser.parseInline(body)}</span></span>`;
     },

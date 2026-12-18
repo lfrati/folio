@@ -29,4 +29,6 @@ npm run build
 
 The CLI, watcher, and tests use Node built-ins.
 
+Run `npm test` for the renderer and CLI. Open [the navigation checks](test/navigation.html) locally in a desktop browser to exercise reminders and Back with the browser's own history.
+
 MIT licensed; see [LICENSE](LICENSE).

@@ -42,7 +42,7 @@ See @app:calculations for the proof and @sec:example for a worked example.
 ## A worked example {#sec:example}
 ```
 
-The links read “Appendix A” and “Appendix A.1”. A second appendix starts at B.
+The links read “Appendix A” and “Appendix A.1”. A second appendix starts at B. Unnumbered headings leave the current section or appendix and its counters unchanged.
 
 After following an internal link, use your browser's Back command. Folio briefly highlights the line where you followed the link. This works for cross-references, citations, contents entries and ordinary links to anchors in the same document. Forward navigation and direct visits leave the page unmarked.
 
@@ -80,6 +80,8 @@ At constant speed `def:v`, the distance travelled in time `def:t` is $vt$.
 Write `` `def:v` `` wherever the reader might need a reminder. The letter appears in blue on screen. Hover, tap or tab to it to see the reminder. Escape dismisses it. Ordinary math such as `$v$` and `$vt$` stays plain in prose and figures alike.
 
 Each mention uses the most recent preceding declaration for that letter. A missing declaration produces a build warning. The `def` block takes up no space and has no number. Use `::: definition` for a numbered statement. Symbol previews require Folio's default navigation.
+
+Reminders can contain inline math, formatting and project-specific spans. Keep labels and sidenotes in the visible text. Folio warns and skips block attributes and sidenote markers inside a reminder.
 
 ## Statements and proofs
 

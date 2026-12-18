@@ -1,27 +1,38 @@
 // Table of contents: mark the heading nearest the top of the viewport as current.
 (function () {
-  const links = [...document.querySelectorAll('.toc a')];
-  if (!links.length) return;
-  const targets = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
-  if (!targets.length) return;
+  const entries = [...document.querySelectorAll('.toc a[href^="#"]')]
+    .map(link => ({ link, heading: document.getElementById(link.getAttribute('href').slice(1)) }))
+    .filter(entry => entry.heading);
+  if (!entries.length) return;
+  let current;
   function update() {
-    let cur = targets[0];
-    for (const t of targets) if (t.getBoundingClientRect().top <= 80) cur = t;
-    links.forEach(a => a.classList.toggle('current', a.getAttribute('href') === '#' + cur.id));
+    // Headings are in reading order. Only touch the two links that changed.
+    let lo = 0, hi = entries.length;
+    while (lo + 1 < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (entries[mid].heading.getBoundingClientRect().top <= 80) lo = mid;
+      else hi = mid;
+    }
+    if (current === entries[lo].link) return;
+    current?.classList.remove('current');
+    current?.removeAttribute('aria-current');
+    current = entries[lo].link;
+    current.classList.add('current');
+    current.setAttribute('aria-current', 'location');
   }
   document.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
   update();
 })();
 
 // Remember the exact occurrence of an internal link. Several links can lead to
 // the same destination, and a wrapped link can be followed from different lines.
 (function () {
-  const jumps = new Map();
-  let pending, current, highlight;
+  // Keep the source position with its history entry. Retaining a chain of
+  // jumps here would keep every discarded entry and its DOM nodes alive.
+  let sequence = 0, current = history.state?.folioJump, pending, highlight;
   function remember(jump) {
-    const key = `${performance.timeOrigin}:${jumps.size}`;
-    history.replaceState({ ...history.state, folioJump: key }, '');
-    jumps.set(key, jump);
+    history.replaceState({ ...history.state, folioJump: jump }, '');
     current = jump;
   }
 
@@ -39,7 +50,11 @@
     const rects = [...link.getClientRects()];
     if (!rects.length) return;
     const line = Math.max(0, rects.findIndex(r => event.detail && r.top <= event.clientY && event.clientY <= r.bottom));
-    const jump = { from: location.href, to: url.href, parent: current, link, line,
+    // The standalone document has a stable link order, even after reflow.
+    const source = Array.prototype.indexOf.call(document.links, link);
+    if (source < 0) return;
+    const jump = { key: `${performance.timeOrigin}:${++sequence}`, parent: current?.key,
+      from: location.href, to: url.href, source, line,
       top: rects[line].top, x: scrollX, y: scrollY, keyboard: event.detail === 0 };
     if (jump.to === jump.from) {
       // Following the same fragment again scrolls but creates no history entry.
@@ -54,7 +69,9 @@
     pending = null;
   });
 
-  function restore({ link, line, top, x, y, keyboard }) {
+  function restore({ source, to, line, top, x, y, keyboard }) {
+    const link = document.links[source];
+    if (!link || link.href !== to) return;
     const rects = link.getClientRects();
     if (!rects.length) return;
     const r = rects[Math.min(line, rects.length - 1)];
@@ -84,35 +101,35 @@
   window.addEventListener('popstate', () => {
     highlight?.remove();
     const jump = current;
-    current = jumps.get(history.state?.folioJump);
+    current = history.state?.folioJump;
     // Only the reverse traversal of this particular jump is a return.
-    if (!jump || pending || current !== jump.parent || location.href !== jump.from) return;
+    if (!jump || pending || current?.key !== jump.parent || location.href !== jump.from) return;
     requestAnimationFrame(() => {
-      if (current === jump.parent && location.href === jump.from) restore(jump);
+      if (current?.key === jump.parent && location.href === jump.from) restore(jump);
     });
   });
 })();
 
 // Cross-reference previews: references, citations and math symbols share a single popup.
 (function () {
-  let pop = null, described = null, showTimer = 0, hideTimer = 0;
-  const cancel = () => { clearTimeout(showTimer); clearTimeout(hideTimer); };
+  const symbol = 'main [data-folio-symbol][tabindex]';
+  const triggers = `${symbol}, main a:is(.ref, .cite)[href^="#"]:not(.bad)`;
+  let tooltipId = 'folio-symbol-tooltip';
+  while (document.getElementById(tooltipId)) tooltipId += '-';
+  let pop, anchor, description, timer;
+  const cancel = () => clearTimeout(timer);
   function hide() {
     cancel();
-    described?.removeAttribute('aria-describedby');
-    described = null;
+    if (pop?.id === tooltipId) {
+      if (description === null) anchor.removeAttribute('aria-describedby');
+      else anchor.setAttribute('aria-describedby', description);
+    }
     pop?.remove();
-    pop = null;
+    pop = anchor = null;
   }
-  function onHover(el, open) {
-    el.addEventListener('pointerenter', e => {
-      if (e.pointerType === 'touch') return;
-      cancel(); showTimer = setTimeout(open, 120);
-    });
-    el.addEventListener('pointerleave', e => {
-      if (e.pointerType === 'touch') return;
-      cancel(); hideTimer = setTimeout(hide, 150);
-    });
+  function leave() {
+    cancel();
+    timer = setTimeout(hide, 150);
   }
   // a block inside `::: ai` or `::: wip` keeps its marking when shown on its own
   function marked(target, copy) {
@@ -125,12 +142,19 @@
     shell.append(copy);
     return shell;
   }
-  function show(anchor, target) {
+  function show(el) {
+    if (el === anchor) return cancel();
+    if (!el.isConnected) return;
     hide();
+    const definition = el.matches(symbol);
+    const id = definition ? el.dataset.folioSymbol : el.getAttribute('href').slice(1);
+    const target = document.getElementById(id);
+    const content = definition ? target?.content?.firstElementChild : target;
+    if (!content) return;
+    anchor = el;
     pop = document.createElement('div');
     pop.className = 'preview';
-    const definition = target instanceof HTMLTemplateElement;
-    const copy = (definition ? target.content.firstElementChild : target).cloneNode(true);
+    const copy = content.cloneNode(true);
     copy.removeAttribute('id');
     copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
     copy.querySelectorAll('[data-folio-symbol]').forEach(el => el.removeAttribute('tabindex'));
@@ -138,12 +162,12 @@
     if (definition) {
       pop.classList.add('folio-def-preview');
       pop.setAttribute('role', 'tooltip');
-      pop.id = 'folio-symbol-tooltip';
-      described = anchor;
-      described.setAttribute('aria-describedby', pop.id);
+      pop.id = tooltipId;
+      description = anchor.getAttribute('aria-describedby');
+      anchor.setAttribute('aria-describedby', description ? `${description} ${tooltipId}` : tooltipId);
     }
-    pop.addEventListener('mouseenter', cancel);
-    pop.addEventListener('mouseleave', () => { hideTimer = setTimeout(hide, 150); });
+    pop.addEventListener('pointerenter', cancel);
+    pop.addEventListener('pointerleave', leave);
     document.body.appendChild(pop);
     // below the link if there is room, else above, else as low as fits; always inside the viewport
     const r = anchor.getBoundingClientRect(), gap = 6;
@@ -154,28 +178,39 @@
     pop.style.top = `${top}px`;
     pop.style.left = `${left}px`;
   }
-  for (const link of document.querySelectorAll('a.ref:not(.bad), a.cite:not(.bad)')) {
-    onHover(link, () => {
-      const target = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
-      if (target) show(link, target);
-    });
-    link.addEventListener('click', hide);
-  }
-
   // Only the explicit inline spans participate. Leave ordinary math untouched.
   for (const el of document.querySelectorAll('main [data-folio-symbol]')) {
     const target = document.getElementById(el.dataset.folioSymbol);
-    if (!(target instanceof HTMLTemplateElement) || el.closest('a, button')) continue;
-    const open = () => show(el, target);
-    el.tabIndex = 0;
-    onHover(el, open);
-    el.addEventListener('click', open);
-    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) open(); });
-    el.addEventListener('blur', () => { if (el === described) hide(); });
+    if (target instanceof HTMLTemplateElement && !el.closest('a, button')) el.tabIndex = 0;
   }
+  // Delegate once per document. Crossing a nested KaTeX span isn't a new hover.
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest(triggers);
+    if (!el || el.contains(e.relatedTarget)) return;
+    cancel();
+    timer = setTimeout(() => show(el), 120);
+  });
+  document.addEventListener('pointerout', e => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest(triggers);
+    if (el && !el.contains(e.relatedTarget)) leave();
+  });
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    // Let Tab finish scrolling the focused symbol into view before positioning.
+    if (el.matches(symbol)) requestAnimationFrame(() => { if (el.matches(':focus-visible')) show(el); });
+  });
+  document.addEventListener('focusout', e => { if (anchor === e.target) hide(); });
+  document.addEventListener('click', e => {
+    const el = e.target.closest(symbol);
+    if (el) show(el);
+    else if (e.target.closest('a')) hide();
+  });
   document.addEventListener('pointerdown', e => {
-    if (described && !pop.contains(e.target)) hide();
+    if (pop && !pop.contains(e.target) && !anchor.contains(e.target)) hide();
   });
   document.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('resize', hide);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
 })();
