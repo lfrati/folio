@@ -5,17 +5,31 @@ Agents should start with the [authoring guide](agents.md). Use Node.js 20 or new
 ## Initialize a project
 
 ```sh
-npx --yes --ignore-scripts --min-release-age=14 --allow-git=all --package=github:lfrati/folio#v0.4.0 folio init my-paper
+npx --yes --ignore-scripts --min-release-age=14 --allow-git=all --package=github:lfrati/folio#v0.5.0 folio init my-paper
 cd my-paper
 npm install
 npm run build
 ```
 
-This creates a minimal config, a Hello, world document, build/watch scripts, and agent instructions. Open `paper.html`, edit `paper.md`, and use `npm run watch` for automatic rebuilds.
+This creates a minimal config, a Hello, world document, npm scripts, and agent instructions.
 
 If Folio is already available as a command, use `folio init my-paper` directly. The directory defaults to the current directory; existing target files are preserved.
 
 The bootstrap command disables dependency install scripts, requires releases to be at least 14 days old, and allows the Git dependency on Folio, which npm 12 otherwise refuses. New projects record the same settings in `.npmrc`. Commit the generated `package-lock.json`, which is what freezes a project's dependencies, and use `npm ci` for subsequent installs. See [Dependencies](dependencies.md) for the versions and review.
+
+## Preview while writing
+
+Run `npm run preview` and open [the local preview](http://127.0.0.1:4173/).
+Folio rebuilds on save. When the rendered page changes, the browser reloads
+and restores your position in the current section. A failed build leaves
+the previous page visible while you edit. Check the terminal for errors.
+
+The server listens on the loopback interface. Set `PORT` to change the port.
+The file on disk stays standalone. Use `npm run watch` for automatic builds
+without a server. Both commands accept plugin flags after `--`.
+
+In an existing project, add `"preview": "folio --preview"` to your npm scripts.
+Build wrappers can also pass `--preview` to `run(configUrl, argv)`.
 
 ## Upgrade Folio
 
@@ -44,7 +58,7 @@ Paths resolve relative to the config file, so the build works from another direc
 
 Additional options are available to plugins through `ctx.config`. CLI flags such as `--snippets` or `--mode=draft` reach plugins as `ctx.flags`.
 
-Other than `--watch`, flags are not checked, because they belong to your plugins.
+Folio handles `--watch` and `--preview` and passes other flags to your plugins.
 
 ## JavaScript API
 
@@ -72,7 +86,7 @@ npm test
 npm run build:example
 ```
 
-The tests cover the dialect, CLI, watcher, plugin assets, and installation of the packed package into an unrelated project.
+The tests cover the dialect, CLI, watcher, preview server, plugin assets, and installation of the packed package into an unrelated project.
 
 ## Column width and placement
 

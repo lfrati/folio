@@ -46,13 +46,21 @@ async function run() {
   const rect = selector => find(selector).getBoundingClientRect();
   const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
   const settle = async () => { await frame(); await frame(); await frame(); };
-  const edge = document.documentElement.clientWidth - parseFloat(getComputedStyle(find('main')).paddingRight);
-  check(Math.abs(rect('#diagram').right - edge) < 1, 'Figure did not reach the right gutter');
+  const prose = rect('main p'), diagram = rect('#diagram');
+  const room = rect('main').left - rect('.toc').right;
+  const noteSpace = parseFloat(getComputedStyle(document.body).paddingRight);
+  const extension = Math.min(room, noteSpace / 2);
+  check(Math.abs(prose.left - diagram.left - extension) < 1, 'Wrong left extension');
+  check(Math.abs(diagram.right - prose.right - extension) < 1, 'Figure is off center');
   check(rect('#first').bottom < rect('#diagram').top, 'A short note moved unnecessarily');
   find('#first').style.minHeight = '100px';
   await settle();
-  check(rect('#first').top > rect('#second').bottom, 'A tall note overlaps the figures');
-  check(rect('#last').top > rect('#first').bottom, 'Notes did not stack in order');
+  if (diagram.right > rect('#first').left) {
+    check(rect('#first').top > rect('#second').bottom, 'A tall note overlaps the figures');
+  } else {
+    check(rect('#first').top < diagram.top, 'A note with room beside the diagram moved');
+  }
+  check(rect('#last').top >= rect('#first').bottom, 'Notes did not stack in order');
   check(Math.abs(rect('#last').right - rect('#first').right) < 1, 'Caption note missed the margin');
   find('#first').style.minHeight = '';
   await settle();

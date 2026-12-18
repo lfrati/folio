@@ -9,7 +9,7 @@ export function initProject(target = '.') {
   const name = path.basename(directory).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[._-]+|[._-]+$/g, '').slice(0, 214) || 'folio-paper';
   const manifest = {
     name, private: true, type: 'module',
-    scripts: { build: 'folio', watch: 'folio --watch' },
+    scripts: { build: 'folio', watch: 'folio --watch', preview: 'folio --preview' },
     engines: { node: '>=20' },
     dependencies: { '@lfrati/folio': `github:lfrati/folio#v${packageInfo.version}` },
   };
@@ -28,7 +28,7 @@ export function initProject(target = '.') {
 - Preserve AI markers until the human explicitly accepts that text; a successful build is not acceptance.
 - Keep edits small and preserve human text outside the requested change.
 - Commit the lockfile after the first install; use \`npm ci\` for repeat installs and keep dependency versions pinned.
-- Run \`npm run build\` after edits and resolve build warnings. Use \`npm run watch\` while writing.
+- Run \`npm run build\` after edits and resolve build warnings. Use \`npm run preview\` for live reload or \`npm run watch\` for rebuilds alone.
 `,
   };
   const conflicts = Object.keys(files).filter(name => fs.lstatSync(path.join(directory, name), { throwIfNoEntry: false }));

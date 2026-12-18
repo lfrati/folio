@@ -805,7 +805,9 @@ test('a broken config names its file and line', t => {
 // -- watch -----------------------------------------------------------------------------------
 
 function watcher(t, dir, args = ['--watch']) {
-  const child = spawn(process.execPath, [cli, ...args], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [cli, ...args], {
+    cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORT: '0' },
+  });
   const state = { output: '', builds: () => (state.output.match(/ wrote /g) || []).length };
   child.stdout.on('data', data => { state.output += data; });
   child.stderr.on('data', data => { state.output += data; });
@@ -819,6 +821,7 @@ function watcher(t, dir, args = ['--watch']) {
   state.until = async check => {
     const deadline = Date.now() + 10000;
     while (!check()) {
+      assert.equal(child.exitCode, null, state.output);
       assert.ok(Date.now() < deadline, `watcher timed out: ${state.output}`);
       await sleep(25);
     }
@@ -826,6 +829,55 @@ function watcher(t, dir, args = ['--watch']) {
   return state;
 }
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+test('live preview follows completed builds and keeps the saved document standalone', { timeout: 20000 }, async t => {
+  const dir = project(t, {
+    'paper.config.mjs': 'export default { out: "dist/first.html" };',
+    'paper.md': '# First\n\n`mode:x`',
+    'plugins/mode.mjs': 'export const spans = { mode: (_, ctx) => JSON.stringify(ctx.flags) };',
+  });
+  const watch = watcher(t, dir, ['--preview', '--mode=draft']);
+  await watch.until(() => watch.output.includes('watching '));
+  const base = /Preview at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(watch.output)[1];
+  const get = async (route = '') => (await fetch(base + route)).text();
+  const first = await get();
+  assert.match(first, /new EventSource/);
+  assert.match(first, /"mode":"draft"/);
+  assert.doesNotMatch(first, /"preview":true/);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'dist/first.html'), 'utf8'), /new EventSource/);
+  assert.equal(await get('first.html'), first);
+  assert.equal((await fetch(base + 'paper.md')).status, 404);
+  assert.equal((await fetch(base, { method: 'POST' })).status, 403);
+
+  const events = await fetch(base + 'events');
+  assert.equal(events.headers.get('content-type'), 'text/event-stream');
+  const reader = events.body.pipeThrough(new TextDecoderStream()).getReader();
+  const next = async () => {
+    let message = '';
+    while (!message.includes('\n\n')) {
+      const { done, value } = await reader.read();
+      assert.equal(done, false);
+      message += value;
+    }
+    return /^data: (\w+)\n\n$/.exec(message)[1];
+  };
+  const version = await next();
+  assert.ok(first.includes(version));
+  fs.writeFileSync(path.join(dir, 'paper.config.mjs'), 'export default {;');
+  await watch.until(() => watch.output.includes('folio: paper.config.mjs'));
+  assert.equal(await get(), first);
+  fs.writeFileSync(path.join(dir, 'paper.config.mjs'), 'export default { out: "other.html" };');
+  await watch.until(() => watch.output.includes('wrote other.html'));
+  assert.equal(await get('other.html'), first);
+  fs.writeFileSync(path.join(dir, 'paper.md'), '# Updated');
+  const changed = await next();
+  await reader.cancel();
+  assert.notEqual(changed, version, 'identical output triggered a reload');
+  const second = await get();
+  assert.ok(second.includes(changed) && second.includes('Updated'));
+  assert.equal(await get('other.html'), second);
+  assert.equal((await fetch(base + 'first.html')).status, 404);
+});
 
 test('a plugin that writes the same files does not make the watcher rebuild forever', async t => {
   const dir = project(t, {

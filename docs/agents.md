@@ -5,7 +5,7 @@ Use this guide when creating or editing a document with Folio. The [demo](../exa
 ## Start a document
 
 ```sh
-npx --yes --ignore-scripts --min-release-age=14 --allow-git=all --package=github:lfrati/folio#v0.4.0 folio init my-paper
+npx --yes --ignore-scripts --min-release-age=14 --allow-git=all --package=github:lfrati/folio#v0.5.0 folio init my-paper
 cd my-paper
 npm install
 npm run build
@@ -43,7 +43,7 @@ When editing an existing AI block, modify its contents instead of nesting anothe
 | `paper.config.mjs` | Source/output paths, styles, statement types, plugins |
 | `paper.html` | Generated output; rebuild instead of editing it |
 | `AGENTS.md` | Document-specific authoring instructions |
-| `package.json` | Folio version and build/watch commands |
+| `package.json` | Folio version and build, watch and preview commands |
 
 Read the document's own instructions and configuration before editing. Follow any project-specific verification requirements for mathematical or factual claims.
 
@@ -63,4 +63,4 @@ For an appendix use a top-level heading such as `# Calculations {#app:calculatio
 
 Run `npm run build` and resolve warnings about missing references, invalid math, malformed blocks, failing plugins, or missing local images; the build exits with status 1 until there are none. For layout or interactive changes, inspect the generated document in a desktop browser.
 
-Use `npm run watch` while writing. Keep AI markers in both the source and the generated output until the human approves their removal. The build's summary line counts the AI drafts still pending; that count is information, not a warning.
+Use `npm run preview` to reload on save while keeping your place, or `npm run watch` for rebuilds alone. Keep AI markers in both the source and the generated output until the human approves their removal. The build's summary line counts the AI drafts still pending.

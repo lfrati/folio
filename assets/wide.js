@@ -17,7 +17,7 @@
     if (!screen.matches) return;
     // Include the extra space beside a centred column, excluding the scrollbar.
     const space = document.documentElement.clientWidth - main.getBoundingClientRect().right;
-    main.style.setProperty('--folio-extension', Math.max(0, space) + 'px');
+    main.style.setProperty('--folio-right-space', Math.max(0, space) + 'px');
     if (!notes.length) return;
 
     const bands = blocks.map(el => el.getBoundingClientRect()).filter(r => r.height);

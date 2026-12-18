@@ -160,12 +160,12 @@ This paragraph was drafted by an AI agent.
 Create a minimal project with a Hello, world document and agent instructions:
 
 ```sh
-npx --yes --ignore-scripts --min-release-age=14 --allow-git=all --package=github:lfrati/folio#v0.4.0 folio init my-paper
+npx --yes --ignore-scripts --min-release-age=14 --allow-git=all --package=github:lfrati/folio#v0.5.0 folio init my-paper
 cd my-paper
 npm install
 npm run build
 ```
 
-Edit `paper.md` and open the generated `paper.html`. Use `npm run watch` to rebuild while writing; the generated `AGENTS.md` explains how agents should mark their drafts.
+Run `npm run preview` and open the address shown in the terminal. Save an edit to `paper.md` and the browser refreshes at the same place in the section. The generated `paper.html` also works offline.
 
 Build this showcase with `npm run build:demo` in the [Folio repository](https://github.com/lfrati/folio). The resulting `examples/showcase/index.html` is a single file ready to open locally or serve as a website.

@@ -157,10 +157,17 @@ li { margin: .2em 0; }
 /* a note floats out of its block's margin rule, so it carries its own */
 .ai .sn-note, .wip .sn-note { border-left: 2px solid var(--mark); padding-left: .5em; }
 
-/* Wide blocks share the right margin with sidenotes. Only wide.js enables
-   the extension, so print and script-free copies keep the original column. */
+/* Use equal room on either side of the prose. The measured right space
+   includes the note column, so only its surplus is available on the left. */
 @media screen {
-  main .folio-wide { margin-right: calc(-1 * var(--folio-extension)); }
+  main .folio-wide {
+    --note-space: calc(var(--sn-width) + var(--sn-gap));
+    --folio-extension: clamp(0px, var(--folio-right-space, 0px) - var(--note-space), var(--note-space) / 2);
+    margin-inline: calc(-1 * var(--folio-extension));
+  }
+  figure.table.wide { container-type: inline-size; }
+  figure.table.wide :is(th, td) { padding-inline: min(.8em, 1.5cqi); }
+  figure.table.wide td { white-space: normal; }
   main .folio-wide > figcaption { max-width: var(--content-width); margin-inline: auto; }
   main .wide.center:has(> :is(img, svg):only-child, > p:only-child > img:only-child) {
     grid-template-columns: minmax(0, 1fr); justify-items: stretch;

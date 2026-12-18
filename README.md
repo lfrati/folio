@@ -22,12 +22,14 @@ npm install
 npm run build
 ```
 
+Run `npm run preview` to refresh the browser on save and keep your place in the document.
+
 ## Requirements
 - `marked` for Markdown
 - `katex` for math
 - `commander` which KaTeX requires
 
-The CLI, watcher, and tests use Node built-ins.
+The CLI, watcher, preview server, and tests use Node built-ins.
 
 Run `npm test` for the renderer and CLI. Open [the navigation checks](test/navigation.html) locally in a desktop browser to exercise reminders and Back with the browser's own history.
 

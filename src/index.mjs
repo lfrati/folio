@@ -17,6 +17,7 @@ import { parseBib, renderBibliography } from './bib.mjs';
 import { frontMatter } from './frontmatter.mjs';
 import { loadPlugins, collect, locate } from './plugins.mjs';
 import { katexCss, bundleScripts, readAll, imageResolver } from './assets.mjs';
+import { startPreview } from './preview.mjs';
 
 const ENGINE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = fileURLToPath(new URL('../assets/', import.meta.url));
@@ -145,10 +146,13 @@ ${bundleScripts(scripts, warn)}
   return { html, warnings: [...warnings], ms: performance.now() - t0, dependencies, aiDrafts: R.aiDrafts };
 }
 
-/** Command line entry: build once, or `--watch` and rebuild on every change. */
+/** Build once, watch for edits, or watch and serve a live preview. */
 export async function run(configUrl, argv = []) {
   const config = await loadConfig(configUrl);
-  if (argv.includes('--watch')) return watch(configURL(configUrl), config, argv);
+  if (argv.includes('--preview') || argv.includes('--watch')) {
+    const preview = argv.includes('--preview') ? await startPreview() : null;
+    return watch(configURL(configUrl), config, argv, preview);
+  }
   const { html, warnings, ms, dependencies, aiDrafts } = await build(config, parseFlags(argv));
   if (process.env.FOLIO_WATCH_REPORT_FD === '3') {
     fs.writeFileSync(3, JSON.stringify({ out: config.out, directories: [config.dir, config.plugins, ...dependencies.map(file => path.dirname(file))] }));
@@ -159,10 +163,10 @@ export async function run(configUrl, argv = []) {
   process.exitCode = warnings.length ? 1 : 0;
 }
 
-function watch(configUrl, config, argv) {
+function watch(configUrl, config, argv, preview) {
   // A fresh child loads config/plugins on every build. A private pipe reports the directories
   // holding the inputs, including images outside the project.
-  const args = argv.filter(a => a !== '--watch');
+  const args = argv.filter(a => a !== '--watch' && a !== '--preview');
   const watchers = new Map();
   let timer = null, out = config.out;
   // Any change beside the paper rebuilds, since a plugin may read files Folio can't know about.
@@ -206,6 +210,7 @@ function watch(configUrl, config, argv) {
       const built = JSON.parse(report);
       out = built.out;
       update(built.directories);
+      preview?.(out);
     }
   }
   update([config.plugins, path.dirname(config.src)]);

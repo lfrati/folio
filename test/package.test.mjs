@@ -161,6 +161,7 @@ test('the packed package installs and builds in a separate project', t => {
   // npm 12 keys this report by package name; earlier versions return an array.
   const packed = Object.values(JSON.parse(command('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', dir], root)))[0];
   const files = new Set(packed.files.map(file => file.path));
+  assert.ok(files.has('src/preview.mjs'));
   for (const file of ['src/index.mjs', 'src/frontmatter.mjs', 'assets/theme.css', 'assets/wide.js', 'assets/navigation.js', 'assets/navigation.css', 'bin/folio.mjs', 'src/init.mjs', 'docs/agents.md', 'docs/dependencies.md', 'LICENSE', 'examples/showcase/images/triangle.svg']) {
     assert.ok(files.has(file), `package is missing ${file}`);
   }
@@ -285,6 +286,7 @@ test('init creates a minimal project with a working config and agent-labelled He
   assert.equal(manifest.dependencies['@lfrati/folio'], `github:lfrati/folio#v${version}`);
   assert.equal(manifest.scripts.build, 'folio');
   assert.equal(manifest.scripts.watch, 'folio --watch');
+  assert.equal(manifest.scripts.preview, 'folio --preview');
   assert.match(fs.readFileSync(path.join(destination, 'AGENTS.md'), 'utf8'), /Preserve AI markers until the human explicitly accepts/);
   const config = await loadConfig(path.join(destination, 'paper.config.mjs'));
   const result = await build(config);
